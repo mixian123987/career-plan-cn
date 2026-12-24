@@ -274,6 +274,17 @@ function setBadBook(key, on){
   try { localStorage.setItem('lp_badbooks', JSON.stringify(a)); } catch(e){}
 }
 
+/* 标记变化后，就地刷新结果里的书名后缀，不重绘整页 */
+function refreshBookMarks(){
+  const nodes = document.querySelectorAll('.links a[data-book]');
+  for(let i = 0; i < nodes.length; i++){
+    const a = nodes[i];
+    const key = a.getAttribute('data-book');
+    const title = a.getAttribute('data-title') || key;
+    a.innerHTML = '<span class="lb">📖</span>' + title + (isBadBook(key) ? '<span class="dead"> · 已标记读不了</span>' : '');
+  }
+}
+
 /* 点书名 → 页内弹出「去哪儿读」面板，不离开当前页 */
 function openBook(title){
   const key = (String(title).match(/《(.+?)》/) || [0, String(title)])[1].trim();
@@ -309,7 +320,7 @@ function openBook(title){
 
   const foot = el('div', 'bm-foot');
   const mark = el('button', 'bm-mark', bad ? '已标记「读不了」 · 点此取消' : '这本书读不了？标记一下');
-  mark.onclick = () => { setBadBook(key, !bad); mask.remove(); openBook(title); };
+  mark.onclick = () => { setBadBook(key, !bad); refreshBookMarks(); mask.remove(); openBook(title); };
   foot.appendChild(mark);
   foot.appendChild(el('span', 'bm-note', '标记只存本机，不再推荐已下架的渠道'));
   box.appendChild(foot);
@@ -414,8 +425,11 @@ function renderPlan(p){
         lk.appendChild(a);
       });
       bookLinks(s).forEach(b => {
-        const dead = isBadBook(b.key || b.title);
+        const key = b.key || b.title;
+        const dead = isBadBook(key);
         const a = el('a', null, '<span class="lb">📖</span>' + b.title + (dead ? '<span class="dead"> · 已标记读不了</span>' : ''));
+        a.dataset.book = key;
+        a.dataset.title = b.title;
         a.href = '#';
         a.onclick = (ev) => { ev.preventDefault(); openBook(b.title); };
         lk.appendChild(a);
