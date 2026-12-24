@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>职业学习路线规划</title>
+<style>
+  :root{
+    --bg:#f6f7fb; --card:#fff; --line:#e6e8f0; --text:#1b1f2a; --sub:#68708a;
+    --main:#2f6bff; --main-soft:#eaf0ff; --ok:#0f9d58;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,-apple-system,sans-serif;
+    line-height:1.65; -webkit-font-smoothing:antialiased;
+  }
+  header{padding:38px 20px 22px; text-align:center}
+  header h1{margin:0 0 8px; font-size:26px; letter-spacing:.5px}
+  header p{margin:0; color:var(--sub); font-size:14px}
+  main{max-width:920px; margin:0 auto; padding:0 16px 80px}
+  .panel{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; box-shadow:0 2px 10px rgba(24,39,75,.04)}
+  .row{display:flex; gap:10px; flex-wrap:wrap}
+  #q{
+    flex:1 1 320px; min-width:0; padding:12px 14px; font-size:15px;
+    border:1px solid var(--line); border-radius:10px; outline:none; background:#fbfcff;
+  }
+  #q:focus{border-color:var(--main); background:#fff}
+  #hours{width:92px; padding:12px 10px; font-size:15px; text-align:center;
+    border:1px solid var(--line); border-radius:10px; outline:none; background:#fbfcff}
+  button{
+    cursor:pointer; font-family:inherit; font-size:15px; border:none; border-radius:10px;
+    padding:12px 22px; background:var(--main); color:#fff; transition:.15s;
+  }
+  button:hover{filter:brightness(1.07)}
+  button:disabled{opacity:.55; cursor:default}
+  .hint{color:var(--sub); font-size:13px; margin:10px 0 0}
+  .cats{display:flex; gap:8px; flex-wrap:wrap; margin:18px 0 12px}
+  .cat{
+    padding:6px 12px; border-radius:999px; font-size:13px; color:var(--sub);
+    background:#f2f4f9; border:1px solid transparent; cursor:pointer;
+  }
+  .cat.on{background:var(--main-soft); color:var(--main); border-color:#cfdcff}
+  .grid{display:flex; gap:8px; flex-wrap:wrap; max-height:270px; overflow:auto; padding:2px}
+  .chip{
+    padding:7px 12px; border-radius:9px; font-size:13px; background:#fff;
+    border:1px solid var(--line); cursor:pointer; color:#3a4050; transition:.12s;
+  }
+  .chip:hover{border-color:var(--main); color:var(--main); background:var(--main-soft)}
+  .chip b{font-weight:600}
+  .chip span{color:var(--sub); font-size:12px; margin-left:5px}
+
+  #result{margin-top:22px}
+  .res-head{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; box-shadow:0 2px 10px rgba(24,39,75,.04)}
+  .res-head h2{margin:0 0 6px; font-size:21px}
+  .intro{color:#4a5166; font-size:14px; margin:0 0 12px}
+  .tags{display:flex; gap:7px; flex-wrap:wrap; margin-bottom:14px}
+  .tag{font-size:12px; padding:4px 10px; border-radius:6px; background:#f2f4f9; color:#4a5166}
+  .stats{display:flex; gap:26px; flex-wrap:wrap; border-top:1px dashed var(--line); padding-top:14px}
+  .stat b{display:block; font-size:20px; color:var(--main); line-height:1.3}
+  .stat span{font-size:12px; color:var(--sub)}
+  .tip{margin-top:12px; font-size:13px; color:#8a6d00; background:#fff8e1; border-radius:8px; padding:8px 12px}
+  .stage{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px 20px; margin-top:14px}
+  .stage-h{display:flex; align-items:baseline; gap:10px; margin-bottom:12px; flex-wrap:wrap}
+  .stage-h .no{background:var(--main); color:#fff; font-size:12px; padding:2px 9px; border-radius:6px}
+  .stage-h strong{font-size:16px}
+  .stage-h em{font-style:normal; color:var(--sub); font-size:13px}
+  .skill{border-top:1px solid #f0f2f7; padding:12px 0}
+  .skill:first-of-type{border-top:none; padding-top:0}
+  .skill-t{display:flex; gap:8px; align-items:baseline; flex-wrap:wrap}
+  .skill-t b{font-size:15px}
+  .skill-t i{font-style:normal; font-size:12px; color:var(--main); background:var(--main-soft); padding:1px 7px; border-radius:5px}
+  .skill-d{color:var(--sub); font-size:13px; margin:2px 0 6px}
+  .links{display:flex; gap:14px; flex-wrap:wrap; font-size:13px}
+  .links a{color:#1a4ed8; text-decoration:none; border-bottom:1px solid rgba(26,78,216,.25)}
+  .links a:hover{border-bottom-color:#1a4ed8}
+  .links .lb{color:#98a0b8; font-size:12px; margin-right:2px}
+  .empty{text-align:center; color:var(--sub); font-size:14px; padding:26px 0}
+  .err{background:#fff5f5; border:1px solid #ffd7d7; color:#b42318; border-radius:12px; padding:14px 16px; font-size:14px}
+  @media(max-width:640px){
+    header h1{font-size:21px}
+    .grid{max-height:200px}
+    .stats{gap:18px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>职业学习路线规划</h1>
+  <p>输入未来想做的职业 → 先学什么、后学什么、多少学时、看什么课、读什么书</p>
+</header>
+
+<main>
+  <section class="panel">
+    <div class="row">
+      <input id="q" placeholder="输入职业，例如：园艺、牙医、烘焙、智驾、空乘、中医" autocomplete="off">
+      <input id="hours" type="number" min="1" max="80" value="10" title="每周学习小时数">
+      <button id="go">生成规划</button>
+    </div>
+    <p class="hint">右边数字是每周能投入的学习小时数，填多少就按多少切阶段。下面点职业名也能直接生成。</p>
+    <div class="cats" id="cats"></div>
+    <div class="grid" id="list"><div class="empty">正在读取职业库…</div></div>
+  </section>
+
+  <section id="result"></section>
+</main>
+
+<script>
+const API = location.protocol.startsWith('http') ? '' : 'http://127.0.0.1:8000';
+const $ = s => document.querySelector(s);
+let ALL = [], CUR_CAT = '全部';
+
+function el(tag, cls, html){ const e=document.createElement(tag); if(cls) e.className=cls; if(html!=null) e.innerHTML=html; return e; }
+
+async function loadList(){
+  try{
+    const r = await fetch(API + '/occupations');
+    ALL = await r.json();
+    ALL.sort((a,b)=>a.category.localeCompare(b.category,'zh') || b.total_hour-a.total_hour);
+    renderCats(); renderList();
+  }catch(e){
+    $('#list').innerHTML = '<div class="err">读取职业库失败，确认服务在运行：<br>在项目文件夹里执行 <b>py main.py</b>，看到 Uvicorn running 就好。</div>';
+  }
+}
+
+function renderCats(){
+  const cats = ['全部', ...Array.from(new Set(ALL.map(o=>o.category)))];
+  const box = $('#cats'); box.innerHTML='';
+  cats.forEach(c=>{
+    const b = el('div', 'cat' + (c===CUR_CAT?' on':''), c);
+    b.onclick = ()=>{ CUR_CAT=c; renderCats(); renderList(); };
+    box.appendChild(b);
+  });
+}
+
+function renderList(){
+  const box = $('#list'); box.innerHTML='';
+  const data = CUR_CAT==='全部' ? ALL : ALL.filter(o=>o.category===CUR_CAT);
+  if(!data.length){ box.innerHTML='<div class="empty">这个分类下还没有职业</div>'; return; }
+  data.forEach(o=>{
+    const c = el('div','chip', '<b>'+o.career+'</b><span>'+o.total_hour+'h</span>');
+    c.onclick = ()=>{ $('#q').value = o.career; gen(o.career); };
+    box.appendChild(c);
+  });
+}
+
+function renderPlan(p){
+  const hour = p.weekly_hours || 10;
+  const head = el('div','res-head');
+  head.appendChild(el('h2',null,p.career));
+  head.appendChild(el('p','intro',p.intro||''));
+  const tags = el('div','tags');
+  (p.jobs||[]).forEach(j=>tags.appendChild(el('span','tag',j)));
+  if((p.jobs||[]).length) head.appendChild(tags);
+
+  const stats = el('div','stats');
+  [['总学时', p.total_hour+' 小时'], ['预计周期', p.total_week+' 周'], ['每周投入', hour+' 小时'], ['学习模块', p.stages.reduce((n,s)=>n+s.skills.length,0)+' 个']]
+    .forEach(([k,v])=>{ const d=el('div','stat','<b>'+v+'</b><span>'+k+'</span>'); stats.appendChild(d); });
+  head.appendChild(stats);
+  if(p.tip) head.appendChild(el('div','tip',p.tip));
+
+  const wrap = document.createDocumentFragment();
+  wrap.appendChild(head);
+
+  (p.stages||[]).forEach(st=>{
+    const box = el('div','stage');
+    const h = el('div','stage-h');
+    h.appendChild(el('span','no','第 '+st.stage+' 阶段'));
+    h.appendChild(el('strong',null,st.week_range));
+    h.appendChild(el('em',null,'本阶段 '+st.stage_hour+' 学时 · 约 '+st.stage_week+' 周'));
+    box.appendChild(h);
+
+    st.skills.forEach(s=>{
+      const sk = el('div','skill');
+      sk.appendChild(el('div','skill-t','<b>'+s.name+'</b><i>'+s.hour+' 学时</i>'));
+      if(s.desc) sk.appendChild(el('div','skill-d',s.desc));
+      const lk = el('div','links');
+      (s.courses||[]).forEach(c=>{
+        const a = el('a',null,'<span class="lb">▶</span>'+c.title); a.href=c.url; a.target='_blank'; a.rel='noopener'; lk.appendChild(a);
+      });
+      (s.books||[]).forEach(b=>{
+        const a = el('a',null,'<span class="lb">📖</span>'+b.title); a.href=b.url; a.target='_blank'; a.rel='noopener'; lk.appendChild(a);
+      });
+      sk.appendChild(lk);
+      box.appendChild(sk);
+    });
+    wrap.appendChild(box);
+  });
+
+  const res = $('#result'); res.innerHTML=''; res.appendChild(wrap);
+}
+
+async function gen(name){
+  const major = (name || $('#q').value || '').trim();
+  if(!major){ $('#q').focus(); return; }
+  const hours = Math.max(1, parseInt($('#hours').value||'10', 10));
+  const btn = $('#go'); btn.disabled = true; btn.textContent='生成中…';
+  $('#result').innerHTML = '<div class="empty">正在计算学习阶段…</div>';
+  try{
+    const r = await fetch(API + '/generate-plan', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({major: major, known_skills: [], weekly_hours: hours})
+    });
+    const data = await r.json();
+    if(!r.ok){
+      const d = (data && data.detail) || '请求失败';
+      const list = typeof d === 'string' && d.includes('目前收录：') ? d.split('目前收录：')[1] : '';
+      $('#result').innerHTML = '<div class="err"><b>没有这个职业。</b><br>换一个关键词试试，或者点下面列表里的职业名。<br><span style="color:#8a94ad">' + (list ? '库里已有：'+list.slice(0,400)+'…' : d) + '</span></div>';
+    }else{
+      renderPlan(data);
+      window.scrollTo({top: $('#result').offsetTop - 20, behavior:'smooth'});
+    }
+  }catch(e){
+    $('#result').innerHTML = '<div class="err">连接后端失败，确认服务在跑（py main.py）。</div>';
+  }finally{
+    btn.disabled=false; btn.textContent='生成规划';
+  }
+}
+
+$('#go').onclick = ()=>gen();
+$('#q').addEventListener('keydown', e=>{ if(e.key==='Enter') gen(); });
+loadList();
+</script>
+</body>
+</html>

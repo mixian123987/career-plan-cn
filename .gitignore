@@ -1,0 +1,6 @@
+dist/
+occupations.bak.json
+*.log
+_check*.js
+__pycache__/
+site.zip
