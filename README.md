@@ -34,6 +34,39 @@ docs/index.html        GitHub Pages 入口
 python make_static.py
 ```
 
+## 部署（两个站点一次更新）
+
+两个线上站点吃的是同一份文件：
+
+| 站点 | 来源 | 怎么触发更新 |
+| --- | --- | --- |
+| GitHub Pages | 本仓库 `main` 分支的 `/docs` | push 后自动，约 1 分钟 |
+| Netlify | 已连接本仓库，分支 `main`、发布目录 `docs`、无构建命令 | push 后自动，约 1 分钟 |
+
+日常更新只有一步：双击 **`更新两边.bat`**（内容 = `python make_static.py` → `git add/commit` → `git push`）。
+
+手动等价命令：
+
+```powershell
+python make_static.py
+& "C:\Program Files\Git\cmd\git.exe" add -A
+& "C:\Program Files\Git\cmd\git.exe" commit -m "update: rebuild site"
+& "C:\Program Files\Git\cmd\git.exe" push origin main
+```
+
+两个站点各自的开关位置：
+
+- GitHub Pages：仓库 **Settings → Pages**，Source 选 `Deploy from a branch`、`main` / `/docs`
+- Netlify：**Project configuration → Build & deploy → Branches / Build settings**（Branch `main`、Publish directory `docs`、Build command 留空）
+
+换新电脑时：
+
+1. 装 Git 和 Python
+2. `git clone https://github.com/mixian123987/career-plan-cn.git`
+3. 以后照旧跑 `更新两边.bat`
+
+`deploy_github.ps1` 只在“仓库还没建”时用（建仓 + 首次 push + 打开 Pages），日常更新不需要它。
+
 ## 加数据
 
 - 加职业/学科：仿 `add_subjects4.py` 写一个脚本，跑一下就行；`pre` 必须指向同条目内已存在的模块名。
