@@ -291,6 +291,7 @@ function openBook(title){
   const kw = encodeURIComponent(key);
   const bad = isBadBook(key);
   const ch = [
+    ['微信读书（有版权就能读全文）', 'https://weread.qq.com/web/search/books?keyword=' + kw, '提示「已下架」就点下面的标记，以后这本会显示已标记'],
     ['京东（纸质 / 电子书）', 'https://search.jd.com/Search?keyword=' + kw, '自营常有电子版，可试读章节'],
     ['当当', 'http://search.dangdang.com/?key=' + kw, '比价用，看目录和试读'],
     ['读秀 / 图书馆文献传递', 'https://www.duxiu.com/search?sw=' + kw, '校园网内可借阅电子版章节'],
@@ -307,8 +308,8 @@ function openBook(title){
   head.appendChild(x);
   box.appendChild(head);
   box.appendChild(el('p', 'bm-tip', bad
-    ? '你标记过这本读不了，下面这些渠道里挑一个：纸质/电子书购买、图书馆借阅、预览页。'
-    : '教材正文有版权，页内不放全文；点下面的入口去试读、借阅或购买，会在新标签页打开。'));
+    ? '你标记过这本读不了，下面这些渠道里挑一个：微信读书换了版本可能能读，也可以买纸质或去图书馆借。'
+    : '微信读书有版权就能直接读，提示「已下架」就点下面标记一下；教材正文受版权保护，页内不放全文。'));
 
   const list = el('div', 'bm-ch');
   ch.forEach(([name, url, note]) => {
