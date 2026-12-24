@@ -98,6 +98,16 @@
   .courses{display:flex; gap:6px; flex-wrap:wrap}
   .course{font-size:13px; padding:5px 10px; border-radius:8px; background:#f5f7fc; color:#333c52; border:1px solid #eef1f8; cursor:pointer}
   .course:hover{background:var(--main-soft); border-color:#cfdcff; color:var(--main)}
+  .bmask{position:fixed; inset:0; background:rgba(20,26,40,.45); display:flex; align-items:center; justify-content:center; padding:16px; z-index:99}
+  .bmodal{background:#fff; border-radius:16px; max-width:520px; width:100%; padding:18px 20px; box-shadow:0 20px 60px rgba(16,24,40,.28); max-height:86vh; overflow:auto}
+  .bm-h{display:flex; justify-content:space-between; gap:10px; align-items:baseline}
+  .bm-h b{font-size:17px}
+  .bm-x{cursor:pointer; color:var(--sub); font-size:22px; line-height:1; padding:0 4px}
+  .bm-tip{color:var(--sub); font-size:13px; margin:8px 0 12px}
+  .bm-ch{display:flex; flex-direction:column; gap:8px}
+  .bm-ch a{display:block; padding:10px 12px; border:1px solid var(--line); border-radius:10px; color:#1a4ed8; text-decoration:none; font-size:14px; background:#fbfcff; transition:.12s}
+  .bm-ch a:hover{border-color:var(--main); background:var(--main-soft)}
+  .bm-ch a span{display:block; color:var(--sub); font-size:12px; margin-top:2px; font-weight:400}
   @media(max-width:640px){
     header h1{font-size:21px}
     .grid{max-height:210px}
@@ -241,15 +251,50 @@ function courseLinks(name){
 
 function bookLinks(s){
   const bs = s.books || [];
-  if(!bs.length){
-    const kw = encodeURIComponent(s.name + ' 教材');
-    return [{ title: '豆瓣搜书：' + s.name + ' 教材', url: 'https://search.douban.com/book/subject_search?search_text=' + kw }];
-  }
+  if(!bs.length) return [{ title: s.name + ' 教材', url: '' }];
   return bs.map(b => {
     const m = b.match(/《(.+?)》/);
-    const kw = encodeURIComponent(m ? m[1] : b);
-    return { title: b, url: 'https://search.douban.com/book/subject_search?search_text=' + kw };
+    return { title: b, key: (m ? m[1] : b).trim() };
   });
+}
+
+/* 点书名 → 页内弹出「去哪儿读」面板，不离开当前页 */
+function openBook(title){
+  const key = (String(title).match(/《(.+?)》/) || [0, String(title)])[1].trim();
+  const kw = encodeURIComponent(key);
+  const ch = [
+    ['微信读书', 'https://weread.qq.com/web/search/books?keyword=' + kw, '可在网页里直接试读，会员畅读'],
+    ['京东（纸质 / 电子书）', 'https://search.jd.com/Search?keyword=' + kw, '自营常有电子版，试读章节'],
+    ['当当', 'http://search.dangdang.com/?key=' + kw, '比价用，看目录和试读'],
+    ['读秀 / 图书馆文献传递', 'https://www.duxiu.com/search?sw=' + kw, '校园网内可借阅电子版章节'],
+    ['Google 图书', 'https://www.google.com/search?tbm=bks&q=' + kw, '部分书有预览页'],
+    ['豆瓣', 'https://search.douban.com/book/subject_search?search_text=' + kw, '评分、目录、读者笔记']
+  ];
+
+  const mask = el('div', 'bmask');
+  const box = el('div', 'bmodal');
+  const head = el('div', 'bm-h');
+  head.appendChild(el('b', null, '《' + key + '》'));
+  const x = el('div', 'bm-x', '×');
+  x.onclick = () => mask.remove();
+  head.appendChild(x);
+  box.appendChild(head);
+  box.appendChild(el('p', 'bm-tip', '教材正文有版权，页内不放全文；下面这些入口能直接试读、借阅或购买，点开是新标签页。'));
+
+  const list = el('div', 'bm-ch');
+  ch.forEach(([name, url, note]) => {
+    const a = el('a', null, name + '<span>' + note + '</span>');
+    a.href = url; a.target = '_blank'; a.rel = 'noopener';
+    list.appendChild(a);
+  });
+  box.appendChild(list);
+
+  mask.appendChild(box);
+  mask.onclick = (e) => { if(e.target === mask) mask.remove(); };
+  document.body.appendChild(mask);
+
+  const esc = (e) => { if(e.key === 'Escape'){ mask.remove(); document.removeEventListener('keydown', esc); } };
+  document.addEventListener('keydown', esc);
 }
 
 function el(tag, cls, html){
@@ -345,7 +390,8 @@ function renderPlan(p){
       });
       bookLinks(s).forEach(b => {
         const a = el('a', null, '<span class="lb">📖</span>' + b.title);
-        a.href = b.url; a.target = '_blank'; a.rel = 'noopener';
+        a.href = '#';
+        a.onclick = (ev) => { ev.preventDefault(); openBook(b.title); };
         lk.appendChild(a);
       });
       sk.appendChild(lk);
