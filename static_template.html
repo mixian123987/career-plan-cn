@@ -108,6 +108,11 @@
   .bm-ch a{display:block; padding:10px 12px; border:1px solid var(--line); border-radius:10px; color:#1a4ed8; text-decoration:none; font-size:14px; background:#fbfcff; transition:.12s}
   .bm-ch a:hover{border-color:var(--main); background:var(--main-soft)}
   .bm-ch a span{display:block; color:var(--sub); font-size:12px; margin-top:2px; font-weight:400}
+  .bm-foot{margin-top:12px; padding-top:10px; border-top:1px dashed var(--line); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap}
+  .bm-mark{background:#f2f4f9; color:#4a5166; font-size:12.5px; padding:7px 12px; border-radius:8px}
+  .bm-mark:hover{background:var(--main-soft); color:var(--main); filter:none}
+  .bm-note{font-size:12px; color:#98a0b8}
+  .links .dead{color:#a8b0c4; font-size:12px}
   @media(max-width:640px){
     header h1{font-size:21px}
     .grid{max-height:210px}
@@ -258,13 +263,24 @@ function bookLinks(s){
   });
 }
 
+/* 读不了的书记在本机，下次打开这本书会优先提示换渠道 */
+function badBooks(){
+  try { return JSON.parse(localStorage.getItem('lp_badbooks') || '[]'); } catch(e){ return []; }
+}
+function isBadBook(key){ return badBooks().indexOf(key) >= 0; }
+function setBadBook(key, on){
+  const a = badBooks().filter(x => x !== key);
+  if(on) a.push(key);
+  try { localStorage.setItem('lp_badbooks', JSON.stringify(a)); } catch(e){}
+}
+
 /* 点书名 → 页内弹出「去哪儿读」面板，不离开当前页 */
 function openBook(title){
   const key = (String(title).match(/《(.+?)》/) || [0, String(title)])[1].trim();
   const kw = encodeURIComponent(key);
+  const bad = isBadBook(key);
   const ch = [
-    ['微信读书', 'https://weread.qq.com/web/search/books?keyword=' + kw, '可在网页里直接试读，会员畅读'],
-    ['京东（纸质 / 电子书）', 'https://search.jd.com/Search?keyword=' + kw, '自营常有电子版，试读章节'],
+    ['京东（纸质 / 电子书）', 'https://search.jd.com/Search?keyword=' + kw, '自营常有电子版，可试读章节'],
     ['当当', 'http://search.dangdang.com/?key=' + kw, '比价用，看目录和试读'],
     ['读秀 / 图书馆文献传递', 'https://www.duxiu.com/search?sw=' + kw, '校园网内可借阅电子版章节'],
     ['Google 图书', 'https://www.google.com/search?tbm=bks&q=' + kw, '部分书有预览页'],
@@ -279,7 +295,9 @@ function openBook(title){
   x.onclick = () => mask.remove();
   head.appendChild(x);
   box.appendChild(head);
-  box.appendChild(el('p', 'bm-tip', '教材正文有版权，页内不放全文；下面这些入口能直接试读、借阅或购买，点开是新标签页。'));
+  box.appendChild(el('p', 'bm-tip', bad
+    ? '你标记过这本读不了，下面这些渠道里挑一个：纸质/电子书购买、图书馆借阅、预览页。'
+    : '教材正文有版权，页内不放全文；点下面的入口去试读、借阅或购买，会在新标签页打开。'));
 
   const list = el('div', 'bm-ch');
   ch.forEach(([name, url, note]) => {
@@ -288,6 +306,13 @@ function openBook(title){
     list.appendChild(a);
   });
   box.appendChild(list);
+
+  const foot = el('div', 'bm-foot');
+  const mark = el('button', 'bm-mark', bad ? '已标记「读不了」 · 点此取消' : '这本书读不了？标记一下');
+  mark.onclick = () => { setBadBook(key, !bad); mask.remove(); openBook(title); };
+  foot.appendChild(mark);
+  foot.appendChild(el('span', 'bm-note', '标记只存本机，不再推荐已下架的渠道'));
+  box.appendChild(foot);
 
   mask.appendChild(box);
   mask.onclick = (e) => { if(e.target === mask) mask.remove(); };
@@ -389,7 +414,8 @@ function renderPlan(p){
         lk.appendChild(a);
       });
       bookLinks(s).forEach(b => {
-        const a = el('a', null, '<span class="lb">📖</span>' + b.title);
+        const dead = isBadBook(b.key || b.title);
+        const a = el('a', null, '<span class="lb">📖</span>' + b.title + (dead ? '<span class="dead"> · 已标记读不了</span>' : ''));
         a.href = '#';
         a.onclick = (ev) => { ev.preventDefault(); openBook(b.title); };
         lk.appendChild(a);
