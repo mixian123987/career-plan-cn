@@ -641,12 +641,13 @@ function renderTimetable(m, note){
 }
 
 /* ---------- 自动学期表（职业/学科） ---------- */
-function renderAuto(occ){
+function renderAuto(occ, note){
   const chunks = autoTerms(occ.skills);
   const total = occ.skills.reduce((n, s) => n + s.hour, 0);
 
   const head = el('div', 'res-head');
   head.appendChild(el('h2', null, occ.name + ' · 学期安排'));
+  if(note) head.appendChild(el('div', 'kp-line', note));
   head.appendChild(el('p', 'intro', occ.intro || ''));
 
   if((occ.jobs||[]).length){
@@ -771,7 +772,9 @@ function generate(name){
     }
     const occAuto = resolve(major);
     if(occAuto){
-      renderAuto(occAuto);
+      const noteA = norm(occAuto.name) === norm(major) ? '' :
+        '「' + major + '」→ 已按 <b>' + occAuto.name + '</b> 的模块顺序铺到各学期（' + major + ' 是它的别名，或它里面的一个知识点）';
+      renderAuto(occAuto, noteA);
       window.scrollTo({ top: $('#result').offsetTop - 20, behavior: 'smooth' });
       return;
     }
@@ -784,7 +787,12 @@ function generate(name){
   const weekly = Math.max(1, parseInt($('#hours').value || '10', 10));
   const occ = resolve(major);
 
-  if(occ){ renderOccPlan(occ, weekly); return; }
+  if(occ){
+    const note = norm(occ.name) === norm(major) ? '' :
+      '「' + major + '」不是条目全名 → 已按 <b>' + occ.name + '</b> 的路线排（' + major + ' 是它的别名，或它路线里的一个知识点）';
+    renderOccPlan(occ, weekly, note);
+    return;
+  }
 
   /* 不是职业/学科名，就当知识点反查它属于哪个学科 */
   const kp = findKnowledge(major);
@@ -834,7 +842,14 @@ function kpHint(){
   const v = $('#q').value.trim();
   const box = $('#kp');
   if(v.length < 2){ box.innerHTML = ''; return; }
-  if(resolve(v) || resolveMajor(v)){ box.innerHTML = ''; return; }
+  const hitOcc = resolve(v) || resolveMajor(v);
+  if(hitOcc){
+    if(norm(hitOcc.name) === norm(v)){ box.innerHTML = ''; return; }
+    box.innerHTML = '🔎 「' + v + '」是别名或其中的知识点 → <b>' +
+      (hitOcc.kind === '学科' ? '📘 ' : ((hitOcc.terms && !hitOcc.skills) ? '🎓 ' : '')) + hitOcc.name +
+      '</b> —— 按回车出完整路线';
+    return;
+  }
   const kp = findKnowledge(v);
   if(!kp.length){ box.innerHTML = ''; return; }
   const names = kp.slice(0, 3).map(h =>
