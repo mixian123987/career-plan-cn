@@ -113,6 +113,16 @@
   .bm-mark:hover{background:var(--main-soft); color:var(--main); filter:none}
   .bm-note{font-size:12px; color:#98a0b8}
   .links .dead{color:#a8b0c4; font-size:12px}
+  .kp{font-size:12.5px; color:#1a4ed8; margin:2px 0 0; min-height:0}
+  .kp:empty{display:none}
+  .kp b{font-weight:600}
+  .kp-line{margin:8px 0 0; padding:8px 11px; background:var(--main-soft); border-left:3px solid var(--main); border-radius:6px; font-size:13px; color:#2a3550; line-height:1.6}
+  .kp-line b{color:var(--main)}
+  .kp-hits{display:grid; gap:10px; margin-top:12px}
+  .kp-hit{padding:12px 14px; border:1px solid var(--line); border-radius:12px; background:#fbfcff; cursor:pointer; transition:.12s}
+  .kp-hit:hover{border-color:var(--main); background:var(--main-soft)}
+  .kp-hit b{display:block; font-size:15px; margin-bottom:2px}
+  .kp-hit span{color:var(--sub); font-size:12.5px}
   @media(max-width:640px){
     header h1{font-size:21px}
     .grid{max-height:210px}
@@ -140,6 +150,7 @@
       <button id="go">生成规划</button>
     </div>
     <p class="hint" id="hint">右边数字是每周能投入的学习小时数，填多少就按多少切阶段。下面点名字也能直接生成；带 📘 的是学科课程。</p>
+    <div class="kp" id="kp"></div>
     <div class="cats" id="cats"></div>
     <div class="grid" id="list"></div>
   </section>
@@ -199,6 +210,143 @@ function resolve(name){
   return null;
 }
 
+/* ================= 知识点识别：输入「傅里叶变换」这类词，反查它属于哪个学科 ================= */
+
+/* 同义词 / 口语说法 → 模块名里可能出现的关键词 */
+const KP_SYN = {
+  '极限':['极限','数列'], '导数':['导数','微分'], '求导':['导数','求导'], '积分':['积分'],
+  '不定积分':['不定积分'], '定积分':['定积分'], '级数':['级数'], '泰勒':['泰勒'],
+  '微分方程':['微分方程'], '偏导':['偏导','多元函数微分'], '全微分':['全微分'], '重积分':['重积分','多重积分'],
+  '曲线积分':['曲线积分'], '曲面积分':['曲面积分'], '行列式':['行列式'], '矩阵':['矩阵'],
+  '特征值':['特征值'], '特征向量':['特征向量'], '线性方程组':['线性方程组'], '向量空间':['向量空间','线性空间'],
+  '内积':['内积','正交'], '二次型':['二次型'], '秩':['秩'], '概率':['概率'],
+  '条件概率':['条件概率'], '随机变量':['随机变量'], '数学期望':['期望'], '方差':['方差'],
+  '大数定律':['大数定律'], '中心极限定理':['中心极限'], '贝叶斯':['贝叶斯'], '假设检验':['假设检验'],
+  '回归':['回归'], '方差分析':['方差分析'], '抽样':['抽样'], '统计量':['统计量'],
+  '傅里叶':['傅里叶'], 'fft':['傅里叶'], '拉普拉斯':['拉普拉斯'], 'z变换':['z变换'],
+  '卷积':['卷积'], '采样定理':['采样','抽样定理'], '滤波器':['滤波'], '调制':['调制','调幅','调频'],
+  '频谱':['频谱','频域'], '信噪比':['信噪比'], '传递函数':['传递函数'], '稳定性':['稳定性'],
+  '反馈':['反馈'], 'pid':['pid控制','pid调节'], '根轨迹':['根轨迹'], '状态空间':['状态空间'],
+  '直方图':['直方图'], '边缘检测':['边缘检测','canny'], '图像分割':['分割'], '形态学':['形态学'],
+  '阈值':['阈值'], '图像增强':['增强'], '特征提取':['特征提取'], '纹理':['纹理'],
+  '小波':['小波'], '图像压缩':['压缩'], '几何变换':['几何变换','变换'], '插值':['插值'],
+  '图像复原':['复原'], '点云':['点云'], 'slam':['SLAM','建图'], '标定':['标定'],
+  '三维重建':['三维重建','重建'], '配准':['配准'], '机器学习':['机器学习'], '反向传播':['反向传播'],
+  '梯度下降':['梯度下降'], '神经网络':['神经网络'], 'cnn':['卷积神经网络'], '卷积神经网络':['卷积神经网络'],
+  'rnn':['循环神经网络'], '注意力机制':['注意力'], 'transformer':['Transformer','注意力'],
+  '强化学习':['强化学习'], '决策树':['决策树'], '聚类':['聚类'], 'svm':['支持向量机'],
+  '支持向量机':['支持向量机'], '过拟合':['过拟合','正则化'], '交叉验证':['交叉验证'],
+  '链表':['链表'], '二叉树':['二叉树'], '平衡树':['平衡树','AVL'], '堆':['堆'],
+  '图论':['图论'], '排序':['排序'], '查找':['查找'], '哈希':['哈希','散列'],
+  '动态规划':['动态规划'], '贪心':['贪心'], '回溯':['回溯'], '最短路径':['最短路径'],
+  '最小生成树':['最小生成树'], '递归':['递归'], '复杂度':['复杂度'], '字符串匹配':['字符串'],
+  '指针':['指针'], '引用':['引用'], '多态':['多态'], '继承':['继承'], '模板':['模板'],
+  '内存泄漏':['内存管理','内存'], '智能指针':['智能指针'], 'stl':['STL'], '面向对象':['面向对象'],
+  '事务':['事务'], '索引':['索引'], '锁':['锁','并发控制'], '范式':['范式'],
+  '存储过程':['存储过程'], '进程':['进程'], '线程':['线程'], '死锁':['死锁'],
+  '虚拟内存':['虚拟内存','内存管理'], '调度算法':['调度'], 'tcp':['TCP'], 'udp':['UDP'],
+  'http':['HTTP'], '三次握手':['三次握手','TCP'], '子网':['子网'], '路由':['路由'],
+  'dns':['DNS','域名'], '以太网':['以太网'], '加密':['加密'], '对称加密':['对称加密'],
+  '公钥':['公钥','非对称'], '数字签名':['数字签名'], '证书':['证书'], '哈希函数':['哈希函数','散列函数'],
+  '缓冲区溢出':['缓冲区溢出'], 'sql注入':['SQL注入','注入'], 'xss':['XSS'], '防火墙':['防火墙'],
+  '渗透测试':['渗透'], '编译':['编译'], '词法分析':['词法'], '语法分析':['语法分析','语法'],
+  '中间代码':['中间代码'], '寄存器分配':['寄存器'],
+  '注射':['注射','给药'], '给药':['给药'], '无菌':['无菌'], '消毒':['消毒'],
+  '生命体征':['生命体征'], '心电图':['心电图'], '血压':['血压'], '血糖':['血糖'],
+  '血常规':['血常规'], '抗生素':['抗生素','抗菌'], '炎症':['炎症'], '肿瘤':['肿瘤'],
+  '解剖':['解剖'], '病理':['病理'], '药理':['药理'], '免疫':['免疫'],
+  '针灸':['针灸','腧穴'], '推拿':['推拿'], '经络':['经络'], '舌诊':['舌诊','辨证'],
+  '包扎':['包扎'], '止血':['止血'], '心肺复苏':['心肺复苏'], '导尿':['导尿'],
+  '护理评估':['护理评估'], '药代动力学':['药代'], '处方':['处方'], '配伍禁忌':['配伍'],
+  '成本核算':['成本核算','成本'], '分录':['分录'], '资产负债表':['资产负债表'], '利润表':['利润表'],
+  '现金流量':['现金流量'], '增值税':['增值税'], '所得税':['所得税'], '审计证据':['审计证据'],
+  '内部控制':['内部控制'], '财务比率':['财务比率','比率'], '估值':['估值'], '风险':['风险'],
+  '合同法':['合同'], '侵权':['侵权'], '诉讼时效':['诉讼时效'], '证据':['证据'],
+  '量刑':['量刑','刑罚'], '犯罪构成':['犯罪构成'], '行政诉讼':['行政诉讼'], '仲裁':['仲裁'],
+  '素描':['素描'], '色彩构成':['色彩构成'], '平面构成':['平面构成'], '透视':['透视'],
+  '构图':['构图'], '排版':['排版','版式'], '字体':['字体'], '品牌':['品牌'],
+  '用户调研':['用户研究','调研'], '原型':['原型'], '交互':['交互'], '可用性':['可用性'],
+  '镜头语言':['镜头','视听'], '剪辑':['剪辑'], '调色':['调色'], '分镜':['分镜'],
+  '剧本':['剧本'], '配音':['配音'], '音效':['音效'], '混音':['混音'],
+  '和弦':['和弦'], '五线谱':['五线谱','乐理'], '视唱':['视唱'], '发声':['发声','气息'],
+  '咖啡萃取':['萃取'], '拉花':['拉花'], '酵母':['酵母'], '面筋':['面筋'],
+  '打发':['打发'], '刀工':['刀工'], '火候':['火候'], '卤水':['卤水','卤'],
+  '染发':['染发'], '剪发':['剪发','修剪'], '烫发':['烫发'], '头皮':['头皮'],
+  '毛囊':['毛囊'], '洗发':['洗发','清洁'], '嫁接睫毛':['嫁接','睫毛'], '美甲':['美甲'],
+  '修脚':['修脚','足部'], '采耳':['采耳','耳道'], '足疗':['足疗','足部按摩'],
+  '电池管理':['电池管理','BMS'], '三电':['三电','电机','电池'], '激光雷达':['激光雷达'],
+  '电控':['电控'], '整车':['整车'], 'can总线':['CAN'], '自动驾驶':['自动驾驶'],
+  '混凝土':['混凝土'], '钢筋':['钢筋'], '地基':['地基'], '荷载':['荷载'],
+  '工程量清单':['工程量清单','清单'], '招投标':['招投标'], '土方':['土方'],
+  '公差':['公差'], '热处理':['热处理'], '焊接':['焊接'], '液压':['液压'],
+  'plc':['PLC'], '单片机':['单片机'], '电机':['电机'], '变压器':['变压器'],
+  '继电保护':['继电保护'], '供配电':['供配电'], '气相色谱':['色谱'], '滴定':['滴定'],
+  '萃取分离':['萃取'], '细胞培养':['细胞培养'], 'pcr':['PCR'], '凝胶电泳':['电泳'],
+  '发酵':['发酵'], '灭菌':['灭菌'], '酶':['酶'], '育种':['育种'],
+  '修剪':['修剪'], '病虫害':['病虫害'], '扦插':['扦插'], '施肥':['施肥']
+};
+
+function norm(s){
+  return String(s||'').toLowerCase()
+    .replace(/[\s\u3000·、,，.。;；:：!！?？'"“”‘’()（）\[\]【】《》「」<>+\-—_\|\\\/~`*&^%$#@]/g, '');
+}
+
+let _KPIDX = null;
+function kpIndex(){
+  if(_KPIDX) return _KPIDX;
+  const arr = [];
+  OCC.forEach(o => (o.skills||[]).forEach(s => arr.push({t: norm(s.name), d: norm(s.desc), raw: s.name, occ: o, kind: '模块'})));
+  MAJORS.forEach(m => (m.terms||[]).forEach(tm => (tm.courses||[]).forEach(c => arr.push({t: norm(c), d: '', raw: c, occ: m, kind: '课程'}))));
+  _KPIDX = arr;
+  return arr;
+}
+
+/* 返回 [{occ, kind, raw, score, n}]，按把握从高到低 */
+function findKnowledge(q){
+  const t = norm(q);
+  if(t.length < 2) return [];
+  const idx = kpIndex();
+  const hits = [];
+  for(let i = 0; i < idx.length; i++){
+    const e = idx[i];
+    if(e.t === t){ hits.push({e: e, score: 100}); continue; }
+    if(e.t.indexOf(t) >= 0){ hits.push({e: e, score: 78 - Math.min(28, e.t.length - t.length)}); continue; }
+    if(e.t.length >= 3 && t.indexOf(e.t) >= 0){ hits.push({e: e, score: 62 - Math.min(20, t.length - e.t.length)}); continue; }
+    /* 模块名里没有，就看模块描述里提没提到（描述里往往写着具体知识点） */
+    if(e.d){
+      const p = e.d.indexOf(t);
+      if(p >= 0) hits.push({e: e, score: 47 - Math.min(17, p)});
+    }
+  }
+  if(!hits.length){
+    let kws = null;
+    for(const k in KP_SYN){
+      const nk = norm(k);
+      if(nk.length >= 2 && t.indexOf(nk) >= 0){ kws = KP_SYN[k].map(norm); break; }
+    }
+    if(kws){
+      for(let i = 0; i < idx.length; i++){
+        const e = idx[i];
+        for(let j = 0; j < kws.length; j++){
+          if(kws[j] && (e.t.indexOf(kws[j]) >= 0 || (e.d && e.d.indexOf(kws[j]) >= 0))){ hits.push({e: e, score: 45}); break; }
+        }
+      }
+    }
+  }
+  const by = {};
+  hits.forEach(h => {
+    const k = h.e.occ.name;
+    if(!by[k]) by[k] = {occ: h.e.occ, kind: h.e.kind, raw: h.e.raw, score: h.score, n: 0};
+    by[k].n++;
+    if(h.score > by[k].score){ by[k].score = h.score; by[k].kind = h.e.kind; by[k].raw = h.e.raw; }
+  });
+  /* 学科/专业课表优先：问「矩阵」时先给线性代数，而不是某门职业课里的同名模块 */
+  return Object.keys(by).map(k => {
+    const o = by[k];
+    if(o.occ.kind === '学科' || (o.occ.terms && !o.occ.skills)) o.score += 6;
+    return o;
+  }).sort((a, b) => b.score - a.score || b.n - a.n).slice(0, 5);
+}
 /* ---------- 拓扑排序：前置没学完不会排前面 ---------- */
 function topo(skills){
   const by = {}, indeg = {}, adj = {};
@@ -389,6 +537,7 @@ function renderPlan(p){
   const hour = p.weekly_hours;
   const head = el('div', 'res-head');
   head.appendChild(el('h2', null, p.career));
+  if(p.note) head.appendChild(el('div', 'kp-line', p.note));
   head.appendChild(el('p', 'intro', p.intro || ''));
 
   if((p.jobs||[]).length){
@@ -445,9 +594,10 @@ function renderPlan(p){
 }
 
 /* ---------- 课表渲染 ---------- */
-function renderTimetable(m){
+function renderTimetable(m, note){
   const head = el('div', 'res-head');
   head.appendChild(el('h2', null, m.name));
+  if(note) head.appendChild(el('div', 'kp-line', note));
   head.appendChild(el('p', 'intro', m.intro || ''));
 
   if((m.jobs||[]).length){
@@ -555,6 +705,59 @@ function renderAuto(occ){
   const res = $('#result'); res.innerHTML = ''; res.appendChild(frag);
 }
 
+/* ---------- 某个条目 → 学习路线（generate 与知识点命中共用） ---------- */
+function renderOccPlan(occ, weekly, note){
+  const sorted = topo(occ.skills);
+  const stages = splitStages(sorted, weekly);
+  renderPlan({
+    career: occ.name,
+    note: note || '',
+    intro: occ.intro,
+    jobs: occ.jobs || [],
+    weekly_hours: weekly,
+    total_hour: sorted.reduce((n, s) => n + s.hour, 0),
+    total_week: stages.reduce((n, s) => n + s.stage_week, 0),
+    tip: '严格按阶段顺序学，前一个模块没学懂别急着往下跳。',
+    stages: stages
+  });
+  window.scrollTo({ top: $('#result').offsetTop - 20, behavior: 'smooth' });
+}
+
+/* 知识点命中的几种情况：唯一命中就直接出路线，多个命中就让用户挑 */
+function applyKnowledge(q, hits){
+  const noteFor = h => '你输入的是知识点「' + q + '」→ 它属于 ' +
+    (h.occ.kind === '学科' ? '📘 学科 ' : (h.occ.terms ? '🎓 专业 ' : '')) + h.occ.name +
+    '（' + h.kind + '：' + h.raw + (h.n > 1 ? ' 等 ' + h.n + ' 处' : '') + '）';
+  if(hits.length === 1) return showHit(hits[0], q);
+
+  const head = el('div', 'res-head');
+  head.appendChild(el('h2', null, '知识点「' + q + '」属于这些学科'));
+  head.appendChild(el('p', 'intro', '下面每一条都教这个知识点。点一个，按它的路线排好先后顺序和学时；只想看这一个模块的话，点开后直接跳到对应阶段。'));
+  const frag = document.createDocumentFragment();
+  frag.appendChild(head);
+  const wrap = el('div', 'kp-hits');
+  hits.forEach(h => {
+    const b = el('div', 'kp-hit',
+      '<b>' + (h.occ.kind === '学科' ? '📘 ' : (h.occ.terms ? '🎓 ' : '')) + h.occ.name + '</b>' +
+      '<span>命中' + h.kind + '：' + h.raw + (h.n > 1 ? ' 等 ' + h.n + ' 处' : '') + '</span>');
+    b.onclick = () => { $('#q').value = h.occ.name; showHit(h, q); };
+    wrap.appendChild(b);
+  });
+  frag.appendChild(wrap);
+  const res = $('#result'); res.innerHTML = ''; res.appendChild(frag);
+  window.scrollTo({ top: res.offsetTop - 20, behavior: 'smooth' });
+}
+
+function showHit(h, q0){
+  const q = (q0 || $('#q').value || '').trim();
+  const note = '你输入的是知识点「' + q + '」→ 它属于 ' +
+    (h.occ.kind === '学科' ? '📘 学科 ' : (h.occ.terms ? '🎓 专业 ' : '职业 ')) + h.occ.name +
+    '（' + h.kind + '：' + h.raw + (h.n > 1 ? ' 等 ' + h.n + ' 处' : '') + '）';
+  if(h.occ.terms && !h.occ.skills){ renderTimetable(h.occ, note); window.scrollTo({ top: $('#result').offsetTop - 20, behavior: 'smooth' }); return; }
+  const weekly = Math.max(1, parseInt($('#hours').value || '10', 10));
+  renderOccPlan(h.occ, weekly, note);
+}
+
 function generate(name){
   const major = (name || $('#q').value || '').trim();
   if(!major){ $('#q').focus(); return; }
@@ -572,6 +775,8 @@ function generate(name){
       window.scrollTo({ top: $('#result').offsetTop - 20, behavior: 'smooth' });
       return;
     }
+    const kpM = findKnowledge(major);
+    if(kpM.length){ applyKnowledge(major, kpM); return; }
     $('#result').innerHTML = '<div class="err"><b>没有「' + major + '」这个职业、学科或专业课表。</b><br>换个说法试试，或者直接点上面列表里的名字。</div>';
     return;
   }
@@ -579,24 +784,13 @@ function generate(name){
   const weekly = Math.max(1, parseInt($('#hours').value || '10', 10));
   const occ = resolve(major);
 
-  if(!occ){
-    $('#result').innerHTML = '<div class="err"><b>没有「' + major + '」这个职业或学科。</b><br>换个说法试试，或者直接点上面列表里的名字。</div>';
-    return;
-  }
+  if(occ){ renderOccPlan(occ, weekly); return; }
 
-  const sorted = topo(occ.skills);
-  const stages = splitStages(sorted, weekly);
-  renderPlan({
-    career: occ.name,
-    intro: occ.intro,
-    jobs: occ.jobs || [],
-    weekly_hours: weekly,
-    total_hour: sorted.reduce((n, s) => n + s.hour, 0),
-    total_week: stages.reduce((n, s) => n + s.stage_week, 0),
-    tip: '严格按阶段顺序学，前一个模块没学懂别急着往下跳。',
-    stages: stages
-  });
-  window.scrollTo({ top: $('#result').offsetTop - 20, behavior: 'smooth' });
+  /* 不是职业/学科名，就当知识点反查它属于哪个学科 */
+  const kp = findKnowledge(major);
+  if(kp.length){ applyKnowledge(major, kp); return; }
+
+  $('#result').innerHTML = '<div class="err"><b>没有「' + major + '」这个职业、学科或知识点。</b><br>换个说法试试，或者直接点上面列表里的名字。</div>';
 }
 
 /* ---------- 启动 ---------- */
@@ -610,13 +804,13 @@ function switchMode(mode){
     t.classList.toggle('on', t.dataset.mode === mode);
   });
   if(mode === 'major'){
-    $('#q').placeholder = '输入专业 / 职业 / 学科，例如：计算机科学与技术、临床医学、美甲师、线性代数';
-    $('#hint').textContent = '32 个专业是手写培养方案（🎓）；其余 413 个职业/学科按已有模块顺序自动铺到各学期。点课程名能直接搜课。';
+    $('#q').placeholder = '输入专业 / 职业 / 学科，也可以直接输知识点：傅里叶变换、矩阵、混凝土';
+    $('#hint').textContent = '32 个专业是手写培养方案（🎓）；其余 431 个职业/学科按已有模块顺序自动铺到各学期。输入知识点会自动认出它属于哪个专业。点课程名能直接搜课。';
     $('#hours').style.display = 'none';
     $('#go').textContent = '排课表';
   }else{
-    $('#q').placeholder = '输入职业或学科，例如：园艺、线性代数、牙医、高数、Python、消防';
-    $('#hint').textContent = '右边数字是每周能投入的学习小时数，填多少就按多少切阶段。下面点名字也能直接生成；带 📘 的是学科课程。';
+    $('#q').placeholder = '输入职业、学科，或直接输知识点：傅里叶变换、矩阵、边缘检测';
+    $('#hint').textContent = '右边数字是每周能投入的学习小时数，填多少就按多少切阶段。记不清属于哪门课也没关系——直接输知识点（如「矩阵」「边缘检测」「中心极限定理」），会自动认出是哪个学科。';
     $('#hours').style.display = '';
     $('#go').textContent = '生成规划';
   }
@@ -633,6 +827,26 @@ renderCats();
 renderList();
 $('#go').onclick = () => generate();
 $('#q').addEventListener('keydown', e => { if(e.key === 'Enter') generate(); });
+
+/* ---------- 边输入边识别：是知识点就提前告诉你在哪个学科 ---------- */
+let _kpTimer = null;
+function kpHint(){
+  const v = $('#q').value.trim();
+  const box = $('#kp');
+  if(v.length < 2){ box.innerHTML = ''; return; }
+  if(resolve(v) || resolveMajor(v)){ box.innerHTML = ''; return; }
+  const kp = findKnowledge(v);
+  if(!kp.length){ box.innerHTML = ''; return; }
+  const names = kp.slice(0, 3).map(h =>
+    (h.occ.kind === '学科' ? '📘 ' : (h.occ.terms ? '🎓 ' : '')) + h.occ.name + '（' + h.raw + '）'
+  );
+  box.innerHTML = '🔎 「' + v + '」是知识点，属于：<b>' + names.join(' · ') + '</b>' +
+    (kp.length > 3 ? ' 等 ' + kp.length + ' 个学科' : '') + ' —— 按回车直接出路线';
+}
+$('#q').addEventListener('input', () => {
+  clearTimeout(_kpTimer);
+  _kpTimer = setTimeout(kpHint, 180);
+});
 </script>
 </body>
 </html>

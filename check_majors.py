@@ -85,7 +85,7 @@ OCC.forEach(o => {
   flat = c.reduce((n, x) => n + x.length, 0);
   if (flat !== o.skills.length) autoBad.push(o.name + ':模块数' + flat + '≠' + o.skills.length);
 });
-out.push('自动排课问题: ' + (autoBad.length ? autoBad.slice(0, 6).join(' | ') : '无（全部 413 条可排）'));
+out.push('自动排课问题: ' + (autoBad.length ? autoBad.slice(0, 6).join(' | ') : '无（全部 ' + OCC.length + ' 条可排）'));
 const dist = {};
 OCC.forEach(o => { k = autoTerms(o.skills).length; dist[k] = (dist[k] || 0) + 1; });
 out.push('自动排课学期数分布: ' + JSON.stringify(dist));
@@ -93,6 +93,12 @@ renderAuto(OCC[0]);
 out.push('renderAuto 跑通: ' + (nodes['#result'].children.length > 0));
 MAJORS.forEach(m => { renderTimetable(m); });
 out.push('renderTimetable 全部跑通: true');
+
+// 知识点识别（输入知识点 → 认出属于哪个学科）
+['傅里叶变换','矩阵','中心极限定理','边缘检测','链表','反向传播','混凝土','无菌','咖啡萃取','染发','三次握手','PID','贝叶斯','哈希表','定积分','药代动力学','合同法','拉花','舆情分析','高等数学','ZZZ不存在'].forEach(n => {
+  const kp = findKnowledge(n);
+  out.push('知识点 ' + n + ' -> ' + (kp.length ? kp.slice(0, 3).map(h => h.occ.name + '《' + h.raw + '》' + h.score + 'x' + h.n).join(' / ') : '无'));
+});
 console.log(out.join('\n'));
 """
 
